@@ -1,0 +1,44 @@
+name: Build and Push Docker Image
+
+on:
+  push:
+    branches:
+      - main # Executa apenas em pushes para a branch main
+
+jobs:
+  build-and-push:
+    runs-on: docker # Usa a label 'docker' que definimos no act_runner
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3 # Ação padrão para baixar o código
+
+      - name: Set Image Tag Environment Variables
+        # Define variáveis de ambiente para nomear a imagem
+        run: |
+          echo "IMAGE_REGISTRY=localhost:5000" >> $GITHUB_ENV # Nosso registry local
+          echo "IMAGE_NAMESPACE=bruno" >> $GITHUB_ENV         # Seu usuário Gitea
+          echo "IMAGE_NAME=lab-api-devops" >> $GITHUB_ENV     # Nome do repositório/imagem
+          echo "IMAGE_TAG_SHA=$(echo ${GITHUB_SHA} | cut -c1-7)" >> $GITHUB_ENV # Tag com hash curto do commit
+        shell: bash
+
+      - name: Build Docker Image
+        # Constrói a imagem Docker usando o Dockerfile na raiz
+        # -t cria duas tags: uma com o hash do commit e outra 'latest'
+        run: |
+          docker build -t $IMAGE_REGISTRY/$IMAGE_NAMESPACE/$IMAGE_NAME:$IMAGE_TAG_SHA -t $IMAGE_REGISTRY/$IMAGE_NAMESPACE/$IMAGE_NAME:latest .
+        env: # Passa as variáveis definidas acima para este step
+          IMAGE_REGISTRY: ${{ env.IMAGE_REGISTRY }}
+          IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          IMAGE_TAG_SHA: ${{ env.IMAGE_TAG_SHA }}
+
+      - name: Push Docker Image to Local Registry
+        # Envia as duas tags da imagem para o nosso registry local
+        run: |
+          docker push $IMAGE_REGISTRY/$IMAGE_NAMESPACE/$IMAGE_NAME:$IMAGE_TAG_SHA
+          docker push $IMAGE_REGISTRY/$IMAGE_NAMESPACE/$IMAGE_NAME:latest
+        env:
+          IMAGE_REGISTRY: ${{ env.IMAGE_REGISTRY }}
+          IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          IMAGE_TAG_SHA: ${{ env.IMAGE_TAG_SHA }}
